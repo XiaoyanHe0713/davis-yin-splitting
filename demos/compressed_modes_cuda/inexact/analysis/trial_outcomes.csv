@@ -1,0 +1,7 @@
+method,iteration_cap,pass,stalled,time_cap
+Residual,34,14,2,0
+Residual-AA,18,30,0,2
+Certified,0,42,0,8
+Certified-AA,0,44,0,6
+ManPG-Ada,26,24,0,0
+SOC,14,36,0,0

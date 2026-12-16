@@ -1,0 +1,4 @@
+All 15 starting frames match the archived GPU starts byte for byte.
+120/120 endpoints verified; 0 numerical-error rows retained.
+Status counts: {'iteration_cap': 56, 'pass': 54, 'solver_stop': 8, 'stalled': 2}
+Largest absolute discrepancies (objective, stationarity, feasibility): 1.776e-15, 1.550e-08, 3.668e-16

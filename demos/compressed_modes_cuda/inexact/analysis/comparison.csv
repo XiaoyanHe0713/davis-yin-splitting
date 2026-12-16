@@ -1,0 +1,26 @@
+n,seed,Residual,Residual-AA,Certified,Certified-AA,ManPG-Ada,SOC,ManPG-Ada (previous run),R-AA-DYS (previous run),R-DYS (previous run),SOC (previous run)
+64,11,False,True,True,True,True,True,True,True,False,True
+64,22,False,False,True,True,True,True,True,False,False,True
+64,33,False,False,True,True,True,True,True,False,False,True
+64,44,False,False,True,True,True,True,,,,
+64,55,False,True,True,True,True,True,,,,
+128,11,True,True,True,True,False,True,False,True,True,True
+128,22,True,True,True,True,True,True,True,True,True,True
+128,33,True,True,True,True,True,True,True,True,False,True
+128,44,False,True,True,True,True,True,,,,
+128,55,True,True,True,True,False,True,,,,
+256,11,True,True,True,True,False,True,False,True,False,True
+256,22,True,True,True,True,False,False,False,True,False,False
+256,33,False,True,True,True,True,True,True,True,False,True
+256,44,False,True,True,True,True,True,,,,
+256,55,True,True,True,True,True,True,,,,
+512,11,False,True,True,True,False,False,False,False,False,False
+512,22,False,False,False,True,False,False,False,False,False,False
+512,33,False,False,True,True,True,True,True,True,False,True
+512,44,False,True,True,True,False,False,,,,
+512,55,False,True,True,True,False,True,,,,
+2048,11,False,False,True,True,False,True,False,False,False,True
+2048,22,False,False,False,False,False,False,False,False,False,False
+2048,33,False,False,False,False,False,False,False,False,False,False
+2048,44,False,False,True,True,False,True,,,,
+2048,55,False,False,False,False,False,False,,,,

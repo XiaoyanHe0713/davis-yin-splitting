@@ -1,0 +1,523 @@
+\documentclass[11pt,letterpaper]{article}
+\usepackage[margin=0.97in,top=0.88in,bottom=0.9in,headheight=15pt]{geometry}
+\usepackage{amsmath,amssymb,fancyhdr,graphicx}
+\usepackage[hidelinks,bookmarksnumbered]{hyperref}
+\hypersetup{pdftitle={Davis--Yin Three-Operator Splitting},pdfsubject={MA 574 reading report}}
+\pagestyle{fancy}\fancyhf{}\fancyhead[L]{\small MA 574 \enspace Numerical Optimization}
+\fancyhead[R]{\small Reading report}\fancyfoot[C]{\thepage}
+\renewcommand{\headrulewidth}{0.3pt}
+\setlength{\parindent}{0pt}\setlength{\parskip}{0.34em plus 0.1em minus 0.05em}
+\setlength{\emergencystretch}{1.3em}
+\setlength{\floatsep}{10pt plus 2pt minus 2pt}
+\setlength{\textfloatsep}{12pt plus 2pt minus 2pt}
+\setlength{\intextsep}{10pt plus 2pt minus 2pt}
+\setlength{\abovecaptionskip}{5pt}
+\renewcommand{\arraystretch}{1.10}
+\raggedbottom
+\DeclareMathOperator{\prox}{prox}
+\newcommand{\norm}[1]{\lVert#1\rVert}
+\newcommand{\ip}[2]{\langle #1,#2\rangle}
+\let\footnotesize\small
+\begin{document}
+\setlength{\abovedisplayskip}{8pt plus 2pt minus 3pt}
+\setlength{\belowdisplayskip}{8pt plus 2pt minus 3pt}
+{\centering
+{\LARGE\bfseries Davis--Yin Three-Operator Splitting\par}
+{\large Xiaoyan He\enspace\textperiodcentered\enspace MA~574\par}
+}
+\vspace{-0.6\baselineskip}
+\section{Introduction}
+
+How can we fit observed movie ratings, predict the missing entries and keep every prediction within the rating scale? In Davis and Yin's matrix-completion example, a nuclear-norm penalty encourages low rank, a box constraint enforces the rating scale, and a least-squares loss measures the fit. The corresponding operations shrink singular values, clip entries and take a gradient on the observed entries.\footnote{D.~Davis and W.~Yin, \emph{A Three-Operator Splitting Scheme and its Optimization Applications}, Set-Valued and Variational Analysis 25 (2017), 829--858. We cite the \href{https://arxiv.org/pdf/1504.01032v1}{extended preprint}, especially \S\S1, 2.2.3 and 2.4.}
+
+The problem has the form $F=f+g+h$, where $f,g$ are proper closed convex functions and $h$ is convex with an $L$-Lipschitz gradient. The proximal map $\prox_{\gamma f}(v)$ minimizes $f(u)+\norm{u-v}^2/(2\gamma)$. Proximal gradient would group $f+g$ and require their joint map. For ratings, shrinking singular values can violate the box bounds, and clipping can change the singular values again. Computing the joint map can require an inner solve. A lifted method keeps the operations separate but carries a second full-size variable (Davis and Yin, Algorithm~10).
+
+Davis--Yin splitting (DYS) evolves one state in the original space and evaluates each operator once per round. The paper treats two maximal monotone operators and a third operator $C$ that is cocoercive, meaning $\ip{Cu-Cv}{u-v}\ge\beta\norm{Cu-Cv}^2$ for some $\beta>0$. In convex optimization these can be $\partial f$, $\partial g$ and $\nabla h$, respectively.
+
+Starting from any $z^0$, the basic DYS iteration for $L>0$ and $0<\gamma<2/L$ is
+\begin{equation}\label{eq:dys}
+\begin{aligned}
+ x^k &= \prox_{\gamma g}(z^k),\\
+ y^k &= \prox_{\gamma f}\bigl(2x^k-z^k-\gamma\nabla h(x^k)\bigr),\\
+ z^{k+1} &= z^k+y^k-x^k .
+\end{aligned}
+\end{equation}
+
+The two proximal outputs drive the update through their disagreement. We connect the paper's convergence proof to the course notes, then study Anderson acceleration and GPU implementations. Finally we use DYS inside a Riemannian method, where we must decide how accurately to solve a new convex problem at each step.
+
+\section{Algorithm and its convergence}\label{sec:convergence}
+
+We work in $\mathbb R^n$, the setting of the course notes.\footnote{X.~Zhang, \emph{MA 574 Numerical Optimization}, Fall 2026, \S6.8, pp.~117--118. Theorem numbers follow the printed notes.} Assume there is a point $x^\star$ satisfying
+\begin{equation}\label{eq:stat}
+          0\in\partial f(x^\star)+\partial g(x^\star)+\nabla h(x^\star).
+\end{equation}
+At $x^\star$ two subgradients balance the smooth gradient. We prove that for any initial state and $0<\gamma<2/L$, both proximal outputs in \eqref{eq:dys} converge to a common minimizer.
+
+\textbf{Reading one round.} Suppress $k$ for one update. By course Theorem~5.10, $x=\prox_{\gamma g}(z)$ gives $b=(z-x)/\gamma\in\partial g(x)$. Reflecting $z$ through $x$ and taking the gradient at $x$ gives the second input
+\[
+ s=2x-z-\gamma\nabla h(x)=x-\gamma\bigl(b+\nabla h(x)\bigr).
+\]
+Thus the second prox receives both the subgradient from the first step and the smooth gradient. It returns $y=\prox_{\gamma f}(s)$ with $a=(s-y)/\gamma\in\partial f(y)$. Adding the two proximal identities gives
+\begin{equation}\label{eq:balance}
+    a+b+\nabla h(x)=(x-y)/\gamma,\qquad Tz:=z+y-x .
+\end{equation}
+
+\textbf{Step 1. A fixed point gives a minimizer.}
+If $Tz=z$, then $y=x$. Equation~\eqref{eq:balance} now gives $a+b+\nabla h(x)=0$ with both subgradients evaluated at $x$. Adding the supporting inequalities yields $F(t)-F(x)\ge\ip{a+b+\nabla h(x)}{t-x}=0$ for every $t$ in the domain.
+
+Conversely, choose $a^\star\in\partial f(x^\star)$ and $b^\star\in\partial g(x^\star)$ satisfying \eqref{eq:stat} and set $w=x^\star+\gamma b^\star$. The first prox returns $x^\star$. The second receives $x^\star+\gamma a^\star$ and also returns $x^\star$, by Theorem~5.10. Thus $Tw=w$ (Davis and Yin, Lemma~3.2).
+
+\subsection{Where the Douglas--Rachford argument breaks}
+
+When $h=0$, DYS reduces to Douglas--Rachford splitting (DRS). Write $P_g=\prox_{\gamma g}$, $R_g=2P_g-I$ and define $P_f,R_f$ likewise. Expanding gives
+\[
+ Tz=z-P_gz+P_f(2P_gz-z)=\tfrac12(I+R_fR_g)z.
+\]
+A prox $P$ is firmly nonexpansive, $\norm{Pu-Pv}^2\le\ip{Pu-Pv}{u-v}$ (Theorem~6.4). Its reflection $2P-I$ is therefore nonexpansive (Theorem~6.2). So is $R_fR_g$, and averaging it with the identity gives convergence by Theorem~6.11.
+
+With a smooth term the second prox receives $R(z)=2P_gz-z-\gamma\nabla h(P_gz)$. In Davis and Yin's Remark~3.2, $P_g$ projects onto the horizontal axis and $h(s,t)=(s+t)^2/2$. Reflection sends $(1,1)$ to $(1,-1)$. The gradient at its projection $(1,0)$ is $(1,1)$, perpendicular to that reflection. Consequently $R(0)=0$ but $\norm{R(1,1)}^2=2+2\gamma^2>2$. The intermediate map can expand distances. We must estimate the full update.
+
+\begin{center}
+\includegraphics[height=1.6in]{reflected-input.pdf}
+
+{\small The gradient step leaves the circle through the input and its reflection at $\gamma=1/2$.}
+\end{center}
+
+\subsection{How the gradient estimate repairs the proof}
+
+\textbf{Step 2. Each nonzero update decreases the squared distance to any fixed point.}
+Choose any $w$ with $Tw=w$. Its two proximal outputs agree at $x_w=P_gw$. For one update from $z=z^k$ write $x=x^k$, $y=y^k$, and $z^+=z^{k+1}$. Introduce differences from the fixed-point update,
+\[
+ d=z-w,\qquad u=x-x_w,\qquad v=y-x_w,\qquad
+ c=\nabla h(x)-\nabla h(x_w).
+\]
+Set $e=u-v=x-y$, so $z^+-w=d-e$. The inputs to $P_g$ differ by $d$. Subtracting the two reflected, gradient-adjusted inputs to $P_f$ gives $2u-d-\gamma c$. Firm nonexpansiveness applied to each pair yields
+\[
+ \norm u^2\le\ip{u}{d},\qquad
+ \norm v^2\le 2\ip{v}{u}-\ip{v}{d}-\gamma\ip{v}{c}.
+\]
+Add these inequalities and subtract $2\ip{u}{v}$. The mixed terms cancel, giving
+\[
+ \underbrace{\norm u^2+\norm v^2-2\ip{u}{v}}_{\norm e^2}
+ \le \ip{d}{u-v}-\gamma\ip{v}{c}.
+\]
+Substitute this bound on $\ip{d}{e}$ into the squared distance.
+\[
+\begin{aligned}
+ \norm{d-e}^2
+ &=\norm d^2-2\ip{d}{e}+\norm e^2\\
+ &\le\norm d^2-\norm e^2-2\gamma\ip{v}{c}\\
+ &=\norm d^2-\norm e^2-2\gamma\ip{u}{c}+2\gamma\ip{e}{c}.
+\end{aligned}
+\]
+Here $v=u-e$. Since $u$ is the difference of the gradient evaluation points, convexity and $L$-smoothness give $\ip{u}{c}\ge\norm c^2/L$ (course Theorem~2.9(2), used in Example~6.3). Completing the square gives
+\[
+ -2\gamma\ip{u}{c}+2\gamma\ip{e}{c}
+ \le -\frac{2\gamma}{L}\left\|c-\tfrac L2 e\right\|^2
+      +\frac{\gamma L}{2}\norm e^2 .
+\]
+Dropping the nonpositive square and using $z^+-z=-e$ gives
+\begin{equation}\label{eq:decrease}
+ \boxed{\ \norm{z^{k+1}-w}^2
+ \le \norm{z^k-w}^2-
+ \left(1-\frac{\gamma L}{2}\right)\norm{z^{k+1}-z^k}^2.\ }
+\end{equation}
+For $0<\gamma<2/L$, every nonzero move strictly decreases the distance to $w$.
+
+\textbf{Step 3. The whole sequence converges.}
+Follow the argument of course Theorem~6.11. Put $\rho=1-\gamma L/2>0$. From \eqref{eq:decrease}, $\norm{z^k-w}\le\norm{z^0-w}$, so the states are bounded. Summing from $k=0$ to $N$ cancels the intermediate distances and gives
+\[
+ \rho\sum_{k=0}^{N}\norm{z^{k+1}-z^k}^2
+ \le \norm{z^0-w}^2-\norm{z^{N+1}-w}^2
+ \le \norm{z^0-w}^2 .
+\]
+The squared moves are summable, hence $Tz^k-z^k\to0$. In $\mathbb R^n$ a bounded sequence has a convergent subsequence, say $z^{k_j}\to\bar z$. The proximal maps and gradient are Lipschitz, so $T$ is continuous and $T\bar z-\bar z=\lim_j(Tz^{k_j}-z^{k_j})=0$.
+
+\emph{Now take $w=\bar z$ in \eqref{eq:decrease}.} The distances $\norm{z^k-\bar z}$ are nonincreasing and tend to zero along the subsequence. Their limit is therefore zero for the entire sequence. Continuity gives $x^k\to P_g\bar z$, and $y^k-x^k=z^{k+1}-z^k\to0$, so $y^k$ has the same limit. Step~1 identifies it as a minimizer. 
+
+\section{What Davis and Yin proved and observed}\label{sec:paper}
+
+\textbf{One map unifies several methods.} With $g=0$ the first prox is the identity and \eqref{eq:dys} becomes proximal gradient. With $h=0$ it becomes DRS. Davis and Yin treat both as instances of one splitting for $0\in Ax+Bx+Cx$ (Proposition~1.1). For the unrelaxed iteration with a fixed point, Theorem~3.1 gives weak convergence of the state to a fixed point and of the outputs to a solution in Hilbert space. In finite dimensions we proved norm convergence directly.
+
+\textbf{Relaxation and rates.} Proposition~3.1 compares two arbitrary states and shows that $T=(1-\alpha)I+\alpha S$ with $S$ nonexpansive and $\alpha=2/(4-\gamma L)$. Replacing $T$ by $(1-\lambda)I+\lambda T$ therefore preserves averagedness and the fixed points for $0<\lambda<1/\alpha$. This rescales the current step.
+
+For $\lambda=1$, write $r_k=\|z^k-Tz^k\|$. Nonexpansiveness gives $r_{k+1}\le r_k$. Summability of $r_k^2$ then gives the last-iterate rate in Theorem~3.1,
+\[
+  \tfrac{k}{2}r_k^2\le \sum_{j=\lfloor k/2\rfloor}^{k}r_j^2\longrightarrow 0,
+  \qquad r_k=o(k^{-1/2}).
+\]
+An objective bound needs more care. For instance, $x^k$ can violate a constraint imposed by $f$. When $f$ is globally Lipschitz, Corollaries~D.3 and D.5 give
+\[
+ F(x^k)-F^\star=o(k^{-1/2}),\qquad
+ F\left(\frac1{k+1}\sum_{j=0}^k x^j\right)-F^\star=O((k+1)^{-1}).
+\]
+The second bound concerns an average of outputs. It leaves every step of the iteration unchanged.
+
+\textbf{What happened in the paper's experiments?} On the $6{,}040\times3{,}952$ MovieLens matrix, the fixed-point residual fell while the error on the 1,000,209 observed ratings stayed positive. The model trades data fit against rank. Singular value decompositions dominated the cost, and the three runs took between 127 and 140 minutes (their Figure~5.2). In their support vector machine test the objective fell faster for the current iterate than for either average (Figure~5.3c). Here both nonsmooth terms are constraint indicators, so the Lipschitz assumption above fails.
+
+These examples motivate two questions for our experiments. Can we use previous states to change the next iteration? When do fewer iterations save time?
+
+\section{Anderson acceleration of Davis--Yin splitting}\label{sec:anderson}
+\subsection{Extrapolating from previous steps}
+
+The averages in Section~\ref{sec:paper} summarize a run. Anderson acceleration (AA) uses past steps to choose the next iterate.\footnote{Heng, Liu and Chi, \href{https://arxiv.org/abs/2502.14269}{\emph{Anderson Accelerated Operator Splitting Methods for Convex-nonconvex Regularized Problems}} (2025), \S III-A, eq.~(18), \href{https://arxiv.org/html/2502.14269v1\#S3.SS3}{Algorithm~1, Theorem~III.1 and Appendix~B}.} For DYS the fixed-point residual is the difference between the two proximal outputs,
+\begin{equation}\label{eq:aa-residual}
+ G_k:=G(z^k)=z^k-Tz^k=x^k-y^k .
+\end{equation}
+With memory $M\ge1$, let $m=\min(k,M)$. AA combines the current state and its $m$ predecessors. It minimizes $\|\sum_j\alpha_jG_j\|^2$ subject to $\sum_j\alpha_j=1$ and proposes $z_{\rm AA}=\sum_j\alpha_jTz^j$. Negative weights allow extrapolation.
+
+For example, let $f(t)=g(t)=t^2/2$, $h(t)=(t-1)^2/2$ and $\gamma=1$. Both proximal maps halve their input, so $x=z/2$, $y=1/2-z/4$ and $Tz=1/2+z/4$. Starting at $z^0=0$ gives $z^1=1/2$. The weights $-1/3$ and $4/3$ cancel the residuals $-1/2$ and $-1/8$ and give $z_{\rm AA}=2/3$, the fixed point. Its proximal output $1/3$ minimizes $f+g+h$. This works because $G$ is affine. For a nonlinear map, a small fitted residual can hide a large actual residual.
+
+\subsection{A safeguard for convergence}
+
+We use Heng, Liu and Chi's safeguarded type-II method in finite dimensions. Start with one DYS step. Then store the latest $m$ differences $z^{j+1}-z^j$ and $G_{j+1}-G_j$ as columns of $S$ and $Y$. For one column, $G_k-Yq=qG_{k-1}+(1-q)G_k$. We stabilize the fit with $\delta>0$,
+\begin{align}
+ q&\in\arg\min_v\ \|G_k-Yv\|^2+
+        \delta\big(\|S\|_F^2+\|Y\|_F^2\big)\|v\|^2,\label{eq:aa-ridge}\\
+ z_{\rm AA}&=Tz^k-(S-Y)q .\label{eq:aa-candidate}
+\end{align}
+Here $S-Y$ contains the differences of DYS proposals. If $S=Y=0$, take $q=0$. With $i$ earlier AA steps accepted and $D,\epsilon>0$, use $z^{k+1}=z_{\rm AA}$ only when
+\begin{equation}\label{eq:aa-safeguard}
+                 \|G_k\|\le D\|G_0\|(i+1)^{-1-\epsilon}.
+\end{equation}
+Otherwise use $Tz^k$. Testing the current residual costs no extra map evaluation.
+
+The safeguard limits the total distance traveled by AA steps. Comparing \eqref{eq:aa-ridge} at $q$ and $0$ gives $\delta A\|q\|^2\le\|G_k\|^2$ for $A=\|S\|_F^2+\|Y\|_F^2$. Since $\|S-Y\|_F\le\sqrt{2A}$, each accepted step has length at most $(1+\sqrt{2/\delta})\|G_k\|$. These lengths are summable by \eqref{eq:aa-safeguard}.
+
+Let $\ell_k$ equal that length on accepted steps and zero otherwise. For any fixed point $w$, the triangle inequality on accepted steps and \eqref{eq:decrease} on ordinary steps give $\|z^{k+1}-w\|\le\|z^k-w\|+\ell_k$. Thus $\|z^k-w\|+\sum_{j\ge k}\ell_j$ decreases to a limit. The tail sum vanishes, so the states are bounded and the distance to each fixed point has a limit.
+
+If mixing stops, Section~\ref{sec:convergence} applies to the ordinary DYS steps that follow. Otherwise \eqref{eq:aa-safeguard} gives $G_k\to0$ along accepted indices. A convergent subsequence of those states has a fixed-point limit $\bar z$ by continuity. Since the distance to $\bar z$ tends to zero along that subsequence, the whole sequence converges to $\bar z$. Both proximal outputs converge to $P_g\bar z$.
+
+\subsection{Two test problems}\label{sec:aa-tv}
+
+We blur a synthetic $1024\times1024$ image with $K$, an average of five periodic diagonal shifts, and add Gaussian noise of standard deviation $0.018$ to obtain $B$. We split total variation (TV) into horizontal and vertical penalties,
+\[
+\begin{aligned}
+ f(X)&=\lambda_r\sum_{i,j}|X_{i,j+1}-X_{ij}|,&
+ g(X)&=\lambda_c\sum_{i,j}|X_{i+1,j}-X_{ij}|,\\[-2pt]
+ h(X)&=\tfrac12\|KX-B\|_F^2,&
+ \nabla h(X)&=K^*(KX-B).
+\end{aligned}
+\]
+The TV sums omit wraparound. DYS denoises columns and rows separately.\footnote{Barbero and Sra, \href{https://jmlr.org/papers/v19/13-538.html}{\emph{Modular Proximal Optimization for Multidimensional Total-Variation Regularization}}, JMLR 19 (2018), \S4.2.} We set $\lambda_r=0.012$, $\lambda_c=0.009$, $z^0=B$ and $\gamma=1.6$ since $\|K\|=1$.
+
+The affine example applies locally. Each TV prox fuses neighboring pixels. For fixed groups and jump signs, each group takes its input mean plus a fixed offset. Together with the affine gradient, this makes $T$ piecewise affine. If the stored states and $\tilde z=\sum_j\alpha_j z^j$ lie in one affine region, then $z_{\rm AA}=T\tilde z$. By nonexpansiveness,
+\[
+ \|G(z_{\rm AA})\|=\|T\tilde z-T(T\tilde z)\|
+ \le\|G(\tilde z)\|=\Big\|\sum_j\alpha_jG_j\Big\|.
+\]
+Thus the fit bounds the next AA residual in this case. An ordinary step could still do better.
+
+For a test with a nonlinear gradient, we estimate correlations among 256 standardized assets from noisy variances $b_\ell$ of 8,192 synthetic six-asset portfolios with unit exposure vectors $a_\ell$.\footnote{Higham, \href{https://eprints.maths.manchester.ac.uk/232/}{\emph{Computing the Nearest Correlation Matrix}} (2002).}
+
+For a correlation matrix $X$, the variance $a_\ell^\top X a_\ell$ equals $p_\ell(X)=1+a_\ell^\top\operatorname{off}(X)a_\ell$, where $\operatorname{off}$ zeros the diagonal. We fit the variances by solving
+\[
+ \min_{\substack{X=X^\top,\;X\succeq0\\ X_{ii}=1\ (\forall i)}}
+ \underbrace{\sum_{\ell=1}^{8192}\phi_s\bigl(p_\ell(X)-b_\ell\bigr)
+                   +\tfrac{\mu}{2}\|X-I\|_F^2}_{h(X)},
+ \qquad \phi_s(t)=s^2\bigl(\sqrt{1+(t/s)^2}-1\bigr).
+\]
+The loss limits the influence of outliers. We set $s=0.20$, $\mu=0.04$ and $z^0=I$. DYS sets the diagonal to one, evaluates the gradient and clips negative eigenvalues of the adjusted reflection. Each round therefore requires an eigendecomposition.
+
+\subsection{When does acceleration save time?}
+
+We start both solvers at the same point with the same step. We count evaluations of $T$ until $\|G_k\|_F/\|G_0\|_F\le\tau$, with $\tau=10^{-3}$ for TV and $10^{-4}$ for calibration. AA uses $M=3$, $\delta=10^{-6}$, $D=1$ and $\epsilon=0.1$.
+
+For calibration, let $A$ represent the linear map $X\mapsto(p_\ell(X)-1)_\ell$ in an orthonormal basis for the Frobenius inner product. Since $0<\phi_s''\le1$, the gradient Lipschitz constant is at most $\mu+\|A\|_2^2$. Both solvers use $\gamma=1.6/L$. For the row-sum bound $L$, we add $\mu$ to a weighted maximum row sum of $|A|^\top|A|$ (entrywise absolute values). For the tighter spectral bound, we compute $L=\mu+\lambda_{\max}(AA^\top)$ with a sparse eigensolver. This nearly doubles the step.
+
+\begin{table}[!ht]
+\centering\small
+\caption{Map evaluations and median CPU seconds over four runs per setting. Both calibration bounds were tested in the same experiment. Times include mixing and fallbacks but exclude setup, bound estimation and final checks. Speedups use unrounded medians.}\label{tab:aa-results}
+\smallskip
+\begin{tabular}{l r r rr rr r}\hline
+& & & \multicolumn{2}{c}{Map evaluations} & \multicolumn{2}{c}{Seconds} &\\
+Test & Seed & $\gamma$ & DYS & AA--DYS & DYS & AA--DYS & Speedup\\\hline
+TV & -- & 1.600 & 116 & 78 & 3.35 & 2.53 & $1.33\times$\\\hline
+Calibration (row sum) & 11 & 0.411 & 341 & 82 & 3.04 & 0.82 & $3.70\times$\\
+ & 22 & 0.414 & 335 & 85 & 2.95 & 0.83 & $3.56\times$\\
+ & 33 & 0.412 & 342 & 92 & 3.05 & 0.90 & $3.39\times$\\\hline
+Calibration (spectral) & 11 & 0.825 & 170 & 51 & 1.52 & 0.52 & $2.94\times$\\
+ & 22 & 0.819 & 169 & 53 & 1.52 & 0.53 & $2.86\times$\\
+ & 33 & 0.795 & 177 & 53 & 1.57 & 0.52 & $3.04\times$\\\hline
+
+
+\end{tabular}
+\end{table}
+
+AA saves time when fewer evaluations offset the cost of fitting the weights. If the average time per evaluation rises by a fraction $c$ and the count falls by a fraction $p$, then
+\[
+ \frac{t_{\rm AA}}{t_{\rm DYS}}=(1+c)(1-p),\qquad
+ t_{\rm AA}<t_{\rm DYS}\quad\Longleftrightarrow\quad p>\frac{c}{1+c}.
+\]
+On one TV image, AA cost $12.1\%$ more per evaluation. It saved $32.8\%$ of the evaluations, well above the $10.8\%$ break-even point. Times ranged from 2.49 to 2.57\,s for AA and 2.63 to 3.47\,s for DYS.
+
+\begin{figure}[!ht]
+\centering
+\includegraphics[width=0.94\linewidth]{calibration-convergence.pdf}
+\caption{Calibration, seed 11, row-sum step $\gamma\approx0.411$. The safeguard \eqref{eq:aa-safeguard} checks the residual before mixing. The first extrapolation raised it from $0.88$ to $1.05$, yet AA reached the target in 82 evaluations versus 341 for DYS.}\label{fig:aa-convergence}
+\end{figure}
+
+With the spectral step, AA cost $9.7$--$13.3\%$ more per evaluation but saved $69$--$70\%$ of the eigendecompositions, a $2.86$--$3.04\times$ speedup. Because $\gamma$ affects the initial residual, we checked the objective bounds too. Their relative gap was below $1.15\times10^{-7}$ in all spectral runs at $\tau=10^{-4}$.
+
+\setlength{\abovedisplayskip}{6pt plus 2pt minus 2pt}
+\setlength{\belowdisplayskip}{6pt plus 2pt minus 2pt}
+\setlength{\intextsep}{8pt plus 2pt minus 2pt}
+\setlength{\textfloatsep}{9pt plus 2pt minus 2pt}
+\section{Splitting optimal transport on a GPU}\label{sec:cuda-ot}
+
+Optimal transport gives the astronaut the coffee photo's palette while keeping pixels in place.\footnote{Blondel, Seguy and Rolet, \href{https://proceedings.mlr.press/v84/blondel18a.html}{\emph{Smooth and Sparse Optimal Transport}} (2018), \S\S3, 6. Photographs from \href{https://scikit-image.org/docs/stable/api/skimage.data.html}{scikit-image}.}
+
+{\centering
+\includegraphics[width=0.62\linewidth]{../demos/transport_cuda/color_transfer_preview.png}
+\par}
+
+A palette represents each pixel group by its mean RGB color and pixel fraction. A plan $P\in\mathbb R^{m\times n}$ moves mass $P_{ij}$ from source color $s_i$ to target color $t_j$. Its entries must be nonnegative and its row and column sums must match the palette masses $a_i$ and $b_j$.
+\[
+ \mathcal A=\{P:P\mathbf1=a,\ P^\top\mathbf1=b\},\qquad
+ \mathcal K=\{P:P_{ij}\ge0\}.
+\]
+With $\iota_S$ zero on $S$ and $+\infty$ elsewhere, we solve
+\[
+ \min_P\ \underbrace{\iota_{\mathcal A}(P)}_{g(P)}
+       +\underbrace{\iota_{\mathcal K}(P)}_{f(P)}
+       +\underbrace{\langle C,P\rangle+\tfrac{\mu}{2}\|P\|_F^2}_{h(P)},
+ \qquad \mu=4 .
+\]
+The cost $C_{ij}$ is the normalized squared RGB distance. The quadratic term discourages concentrating mass. We replace $s_i$ by the weighted mean $\bar t_i(P)=a_i^{-1}\sum_j P_{ij}t_j$.
+
+Substituting $\prox_{\gamma g}=\Pi_{\mathcal A}$, $\nabla h(X)=C+\mu X$ and $\prox_{\gamma f}=[\,\cdot\,]_+$ into \eqref{eq:dys} gives
+\[
+ X=\Pi_{\mathcal A}Z,\qquad Y_{\rm DYS}=[2X-Z-\gamma(C+\mu X)]_+,\qquad Z^+=Z+Y_{\rm DYS}-X .
+\]
+Parallel row and column sums give the nearest matrix $X$ with the required marginals. GPU threads then evaluate the gradient and clip negative entries of the adjusted reflection to zero.
+
+\subsection{A matched Douglas--Rachford splitting (DRS) comparison}
+
+We divide each RGB channel into 10, 16, 20 or 32 equal bins (Table~\ref{tab:cuda-ot}). Ten bins yield $m=298$ occupied source cubes and $n=188$ target cubes, hence a $298\times188$ plan.
+
+Our \emph{matched DRS} shares DYS's CUDA sums, projection $X$, zero start, step $\gamma=\min\{2/(m+n),1/\mu\}$ and update $Z^+=Z+Y-X$. Grouping $f+h$ and completing the square gives
+\[
+ Y_{\rm DRS}=\prox_{\gamma(f+h)}(2X-Z)=\frac{[2X-Z-\gamma C]_+}{1+\gamma\mu}.
+\]
+At a common $Z$, this equals $[2X-Z-\gamma(C+\mu Y_{\rm DRS})]_+$. Since clipping is nonexpansive,
+\[
+ \|Y_{\rm DYS}-Y_{\rm DRS}\|_F\le\gamma\mu\,\|X-Y_{\rm DRS}\|_F .
+\]
+Since $\gamma\mu=8/(m+n)$, the two steps at a common state differ by at most $1.65\%$ of the DRS step length. Their trajectories can still differ.
+
+We tested dual L-BFGS and QDROT, a CUDA variant of DRS that applies the grouped prox first.\footnote{Lindb\"ack, Wang and Johansson, \href{https://arxiv.org/pdf/2305.18483}{\emph{Bringing Regularized Optimal Transport to Lightspeed}} (2023). See the authors' \href{https://github.com/WangZesen/Regularized-DROT/blob/a6a900edb37844e14089b6b9dd3165f328be1ef3/core/drot_qr.hpp}{CUDA code}.} We allow raw marginal $\ell_1$ errors up to $10^{-3}$ and negative mass up to $10^{-6}$.
+
+To \emph{round} a plan, we clip negative entries, scale down overfull rows and columns, and distribute the missing mass in proportion to both deficits. The feasible cost minus a double-precision dual lower bound is a \emph{certified gap}. It bounds the objective error from above and must be at most $10^{-4}$.
+
+We tested update counts in powers of two, then timed four runs in rotating order at the first passing count or the cap. All four had to pass.
+
+\begin{table}[!ht]\centering\small
+\caption{Median seconds on an NVIDIA L4 in single precision, with setup and synchronization but without compilation, upload or checks. Parentheses indicate missed targets.}\label{tab:cuda-ot}
+\smallskip
+\begin{tabular}{r r r r r}\hline
+Plan size & Native DYS & Matched DRS & QDROT & Dual L-BFGS\\\hline
+\(298\times 188\) & 0.0196 & 0.0194 & 0.0800 & 2.385\\
+\(858\times 492\) & 0.0560 & 0.0545 & 0.712 & (3.913)\\
+\(1396\times 766\) & 0.206 & 0.203 & 1.397 & (5.059)\\
+\(4029\times 2089\) & 6.729 & 6.725 & 36.25 & (8.081)\\
+\hline\end{tabular}
+\end{table}
+
+DYS and matched DRS first passed at the same tested counts, with times within $3\%$. They share the marginal sums and the grouped prox adds just a scaling. On the largest plan QDROT missed at 16,384 updates and passed at 32,768. L-BFGS stopped internally at 2,069 iterations.
+
+\subsection{When neighboring colors should move together}\label{sec:graph-color}
+
+Mapping two nearby shades of orange on the suit to dark brown and pale cream could create a sharp edge. We want similar colors to shift together even on distant pixels.\footnote{Graph penalty adapted from Ferradans, Papadakis, Peyr\'e and Aujol, \href{https://arxiv.org/pdf/1307.5551}{\emph{Regularized Discrete Optimal Transport}}, \S3.}
+
+For both settings in Table~\ref{tab:graph-times}, weighted median cut produces the requested palette sizes. It repeatedly splits the largest eligible group along its widest RGB channel near the pixel-weighted median.
+
+For shifts $d_i(P)=\bar t_i(P)-s_i$, equal shifts preserve contrast since $d_i=d_k$ implies $\bar t_i-\bar t_k=s_i-s_k$. We join each source color to its three nearest RGB neighbors and count each pair once in $E$. The penalty for unequal shifts is
+\[
+ R(P)=\sum_{(i,k)\in E}w_{ik}
+ \left(\sqrt{\delta^2+\|d_i(P)-d_k(P)\|_2^2}-\delta\right),\qquad \delta=0.05 .
+\]
+We set $H_\lambda=h+\lambda R$ with $w_{ik}$ the harmonic means of $a_i,a_k$ normalized to sum to one.
+
+Affine shifts and $\delta>0$ give a convex $R$ with Lipschitz gradient. DYS keeps both projections and uses $\nabla H_\lambda(X)=C+\mu X+\lambda\nabla R(X)$. The GPU reuses neighbor contributions across each row. For $\lambda>0$, the grouped DRS prox couples rows and loses its entrywise formula.
+
+\begin{figure}[!ht]
+\centering
+\includegraphics[width=0.61\linewidth,trim=0bp 0bp 0bp 302bp,clip]{../demos/transport_cuda/graph_cuda_results/graph_color_transfer.png}
+\caption{For the $256\times192$ DYS plans, increasing $\lambda$ from $0$ to $0.1$ reduced disagreement between neighboring color shifts by $33.6\%$. The original transport objective $h$ rose by $0.39\%$.}\label{fig:graph-colors}
+\end{figure}
+
+Let $D=\operatorname{diag}(a)$ and $L_G$ be the weighted graph Laplacian. We center both palettes at the mean target color and stack the centered target colors as rows of $T_c$. With $\|\cdot\|_\infty$ the maximum absolute row sum, our gradient Lipschitz bound and DYS step are
+\[
+ L_\lambda=\mu+(\lambda/\delta)\|T_c\|_2^2\|D^{-1}L_GD^{-1}\|_\infty,\qquad \gamma=1.8/L_\lambda .
+\]
+At $256\times192$, increasing $\lambda$ from 0 to 0.1 cuts the step from $0.45$ to $9.04\times10^{-6}$.
+
+Hybrid Frank--Wolfe (FW) uses the same double-precision CUDA gradient. Its time includes CPU linear solves, transfers and line searches. At update counts that are powers of two, we require marginal $\ell_1$ errors $\le10^{-3}$, negative mass $\le10^{-8}$ and gap $\le10^{-4}$. By convexity, a dual lower bound for the linearization at the rounded plan also bounds the optimum below.
+
+\begin{table}[!ht]\centering\small
+\caption{Median seconds including checks (four alternating runs, NVIDIA L4). We retimed both solvers at $16\times12$ with $\lambda=0.1$ after FW reached its initial update limit.}\label{tab:graph-times}
+\smallskip
+\begin{tabular}{r rr rr r}\hline
+&\multicolumn{2}{c}{$\lambda=0$}&\multicolumn{2}{c}{$\lambda=0.1$}&\\
+Palette size & DYS & Hybrid FW & DYS & Hybrid FW & Drop in $R$ for DYS\\\hline
+$16\times12$   & 0.037 & 1.860 & 0.049 & 7.517 & 15.8\%\\
+$64\times48$   & 0.361 & 0.385 & 0.506 & 2.829 & 21.2\%\\
+$128\times96$  & 0.199 & 0.221 & 0.846 & 2.154 & 23.3\%\\
+$256\times192$ & 0.996 & 0.436 & 2.146 & 3.311 & 33.6\%\\\hline
+\end{tabular}
+\end{table}
+
+\begin{samepage}
+Checks took $89\%$ of DYS time at $64\times48$ with $\lambda=0$. At $256\times192$ FW was faster without the graph. The penalty raised FW's linear solves from 32 to 256. DYS first passed at 65,536 updates in both cases and was faster with the graph (2.15 versus 3.31\,s).\par
+\end{samepage}
+
+\section{When is a DYS step good enough?}\label{sec:riem}
+
+Can a small DYS residual tell us when to stop an inner solve? In one run it fell by $96\%$, yet the resulting search direction was almost zero.
+
+\subsection{From convex optimization to orthogonality constraints}
+
+Can DYS help with a nonconvex constraint? To approximate the ground-state energy of independent electrons on a ring, we seek orthonormal functions of low kinetic energy. Fourier modes span the ring. Localized modes can take less space to store.\footnote{V.~Ozoli\c{n}\v{s} et al., \href{https://arxiv.org/abs/1308.1758}{\emph{Compressed modes for variational problems in mathematics and physics}}, eqs.~(1) and (4). For the discrete model and baselines see S.~Chen et al., \href{https://www1.se.cuhk.edu.hk/~manchoso/papers/ManPG-SIOPT.pdf}{\emph{Proximal Gradient Method for Nonsmooth Optimization over the Stiefel Manifold}}, Example~2 and \S6.}
+
+On $n$ periodic grid points in $[0,50)$, the $p=4$ columns of $X$ represent these functions. With $\mu=0.1$ the \emph{compressed modes} problem is
+\begin{equation}\label{eq:modes}
+ \min_{X^\top X=I_p} F(X),\qquad F(X)=K(X)+\mu\|X\|_1,\qquad
+ K(X)=\operatorname{tr}(X^\top HX).
+\end{equation}
+Here $H=-\Delta_h/2\succeq0$ uses centered differences with $h=50/n$. The energy penalizes oscillation and the $\ell_1$ term encourages zeros. Orthonormal frames form the nonconvex Stiefel manifold. Both $X$ and $-X$ are feasible, but their midpoint is zero.
+
+\begin{figure}[!ht]
+\centering
+\includegraphics[width=0.87\linewidth]{compressed-modes.pdf}
+\caption{On a 64-point ring, each compressed mode has over $99\%$ of its squared norm on nine consecutive sites. Total kinetic energy rises from $0.047$ to $0.288$.}\label{fig:modes}
+\end{figure}
+
+\subsection{A Riemannian approach using DYS}
+
+Direct projection onto the manifold breaks the proof in Section~\ref{sec:convergence}. Even for one column it sends $\pm\varepsilon u$ to $\pm u$ for a unit vector $u$ and $0<\varepsilon<1$, expanding distances.
+
+Which directions preserve orthogonality to first order? Setting the linear term of $(X+tV)^\top(X+tV)$ to zero gives the tangent space $T_X$. Its orthogonal projection is $P_X$, where
+\[
+ T_X=\{V:X^\top V+V^\top X=0\},\qquad
+ P_X Z=Z-X\operatorname{sym}(X^\top Z),\quad
+ \operatorname{sym}(B)=\tfrac12(B+B^\top).
+\]
+The tangent constraint is linear. Each row of the energy gradient depends on just three rows of $X$, so we keep the full convex energy. A quadratic penalty discourages long steps.
+\begin{equation}\label{eq:model}
+ \min_{V\in T_X} m_X(V),\qquad
+ m_X(V)=K(X+V)+\mu\|X+V\|_1+\tfrac12\|V\|_F^2 .
+\end{equation}
+
+Shrinkage can destroy tangency, and projection can fill in zeros. DYS separates them. In \eqref{eq:dys}, $g$ is the shifted $\ell_1$ penalty, $f$ the indicator of $T_X$ and the rest is smooth. With $L=2\|H\|_2$ and $\gamma=1/(L+1)$, one round gives
+\begin{equation}\label{eq:inner}
+\begin{aligned}
+ U&=\operatorname{soft}(X+W,\gamma\mu)-X,\\
+ V&=P_X\big(2U-W-\gamma[2H(X+U)+U]\big),\\
+ W^+&=W+V-U .
+\end{aligned}
+\end{equation}
+We pass $V$ to the outer method because it is tangent. For a step length $\alpha$ we restore orthonormality by taking the nearest frame to $Y=X+\alpha V$, namely $X^+=Y(Y^\top Y)^{-1/2}$.
+
+We also try AA on $W$ with residual $U-V$. At each new frame we clear the history and reset $W=0$. We allow mixing in rounds 1--48 if $\|q\|\le10$ and $\|U-V\|_F$ is at most its initial value.
+
+\subsection{Why did our first attempt stall?}\label{sec:inner-stop}
+
+Each outer step changes the inner problem, so solving it accurately can be costly. We first tried stopping when $U_j$ and $V_j$ nearly agreed and $V_j$ pointed downhill. With $R_j=\|U_j-V_j\|_F$, the \emph{residual rule} returns the first $V_j$ satisfying
+\[
+ R_j\le0.05R_1,\qquad V_j\ne0,\qquad \Delta_X(V_j)\le-\tfrac14\|V_j\|_F^2 .
+\]
+Here $\Delta_X(V)=\ip{2HX}{V}+\mu(\|X+V\|_1-\|X\|_1)$ predicts the change in $F$ by linearizing only $K$.
+
+At $n=64$ with seed 11, we required an objective at most $1.05$ times a reference value and a stationarity residual at most $10^{-3}$ (Section~\ref{sec:outer-results}). The run passed the first test by attempt 25 but stalled at attempt 1,025 without passing the second.
+
+We froze the last frame and replayed one inner solve from $W=0$ without AA. The residual rule stopped at round 6 with $R_6/R_1=4.10\%$. Yet $\|V_6\|_F$ was only $1.83\times10^{-10}$ and the decrease in $m_X$ was just $3.83\times10^{-15}$.
+
+We modeled \eqref{eq:model} in \href{https://www.cvxpy.org/}{CVXPY} and solved it independently with \href{https://clarabel.org/stable/}{Clarabel}, an interior-point solver for convex optimization. Its estimated best decrease was $d_{\rm ref}\approx2.500\times10^{-4}$. The residual measured agreement between $U$ and $V$. Since the required descent shrank with $\|V\|_F^2$, a tiny step passed both tests and achieved almost nothing.
+
+Section~\ref{sec:convergence} gives convergence for a fixed problem. Here we need a useful direction \emph{before} the problem changes. Could we guarantee half the available decrease without Clarabel?
+
+Let $d=m_X(0)-m_X(V)$ be the decrease so far and $E$ an upper bound on the remaining decrease. Our \emph{certified rule} stops when $d>0$ and $E\le d$. The best possible decrease is then at most $d+E\le2d$.
+
+We compute $E$ from the same round. Soft thresholding gives a supporting plane $\ip{s}{X+D}$ to the penalty at $D=U$, where $s=(W-U)/\gamma$. Replacing the penalty by this plane gives a 1-strongly convex quadratic $Q\le m_X$. Completing the square on $T_X$ gives
+\[
+ m_X(V)-\min_{D\in T_X}m_X(D)
+ \le \underbrace{m_X(V)-Q(V)+\tfrac12\|P_X\nabla Q(V)\|_F^2}_{E}.
+\]
+On the same DYS sequence, the certificate first held at round 19. We check at rounds 1, 2 and multiples of four, so the rule stopped at round 20 with $E=5.61\times10^{-5}$ and $d=1.958\times10^{-4}$. The extra 14 rounds raised the share of the estimated best decrease from nearly zero to $d/d_{\rm ref}\approx78.3\%$.
+
+At fixed $X$, Section~\ref{sec:convergence} gives $U-V\to0$ once mixing ends. The plane then touches the penalty in the limit, and \eqref{eq:inner} gives $P_X\nabla Q(V)=P_X[(LI-2H)(U-V)]\to0$. Thus $E\to0$ and the rule eventually passes unless $X$ is stationary.
+
+Tangency makes the correction to $X+\alpha V$ quadratic in $\alpha$, while the predicted gain is linear. We halve $\alpha$ from one until $F(X)-F(X^+)\ge-10^{-4}\alpha\Delta_X(V)$. This preserves a fixed fraction of the available gain. Since $F$ is bounded below, the available gain must vanish. In exact arithmetic with unlimited inner work and backtracking, this gives stationarity of limit points, without a global optimality guarantee.
+
+\subsection{Did the modification help?}\label{sec:outer-results}
+
+We measure stationarity by a separate tangent step $D_X$, which vanishes at stationarity.
+\[
+ D_X=\arg\min_{D\in T_X}\left\{\Delta_X(D)+\tfrac L2\|D\|_F^2\right\},\qquad
+ r(X)=L\|D_X\|_F/\sqrt p .
+\]
+We reran both rules without AA from the same starting frame ($n=64$, seed 11). The residual rule stalled at $r=0.0111$, above our $10^{-3}$ target. The certified rule reached $r=0.000952$ in 150 outer attempts. Figure~\ref{fig:modes} shows the modes it returned.
+
+\begin{samepage}
+We used the ManPG study's grids ($64,128,256,512$) and added $2048$ as a larger test. We compared both rules with and without AA against ManPG-Ada, which adapts the step after linearizing $K$, and splitting with orthogonality constraints (SOC), which uses Fourier transforms. Each method ran twice per start in double precision on a Tesla T4, reversing the order. The 15 seconds included setup, failed attempts and checks.\par
+\end{samepage}
+
+For the objective benchmark, we placed four disjoint normalized raised cosines on the ring, proportional to $1-\cos(2\pi j/(w+1))$ for $j=1,\ldots,w$ and zero elsewhere. The lowest $F$ over widths $1\le w\le\lfloor n/4\rfloor$ defines $F_{\rm ref}$.
+
+We checked at the start, every 25 outer attempts and at exit. All 300 endpoints met $F(X)\le1.05F_{\rm ref}$ and $\|X^\top X-I_p\|_F/\sqrt p\le10^{-9}$. Only $r(X)\le10^{-3}$ separated the methods.
+
+\begin{table}[!ht]\centering\small
+\caption{Starts meeting all three targets in both repetitions within 15 seconds. Each grid has five starts. The last column gives the original total with a 2,000-attempt cap.}\label{tab:modes}
+\smallskip
+\setlength{\tabcolsep}{5pt}
+\begin{tabular}{lrrrrrrr}\hline
+Method & 64 & 128 & 256 & 512 & 2,048 & Total / 25 & Original / 25\\\hline
+Residual DYS & 0 & 4 & 3 & 0 & 0 & 7 & 7\\
+Residual DYS + AA & 2 & 5 & 5 & 4 & 0 & 16 & 15\\
+Certified DYS & 5 & 5 & 5 & 4 & 2 & 21 & 21\\
+Certified DYS + AA & 5 & 5 & 5 & 5 & 2 & 22 & 22\\
+ManPG-Ada & 5 & 5 & 5 & 4 & 2 & 21 & 12\\
+SOC & 5 & 5 & 5 & 5 & 2 & 22 & 18\\
+\hline\end{tabular}
+\end{table}
+
+\begin{samepage}
+Without AA, the certified rule reached the targets on 21 starts versus 7 for the residual rule. With AA, the counts were 22 versus 16 (Table~\ref{tab:modes}). We counted 62 timeouts and 20 stalls as failures. All stalls occurred under the residual rule. The rules differed in check frequency, and only the residual rule allowed reuse of an earlier direction at the inner limit.\par
+\end{samepage}
+
+With the same 15-second budget, ManPG-Ada passed exactly the same 21 starts as certified DYS. SOC passed the same 22 as certified DYS with AA.
+
+At $n=2048$ on seeds 11 and 44, both certified methods passed when the inner solve hit its 2,048-round limit and triggered a check of the last accepted frame. Independent checks confirmed all eight endpoints. Counting only these retained frames as failures would put the baselines ahead, 21 to 19 and 22 to 20. Dropping those two starts for all methods would preserve both ties.
+
+We averaged the two time ratios per shared start, dividing time to the first passing check by the corresponding time for certified DYS with AA. Among certified runs, AA was faster on all 11 shared starts with $n\ge256$ and slower on all 10 with $n\le128$. At $n=64$ it saved rounds but added fitting costs. SOC was faster than certified DYS with AA on 17 of 22 starts.
+
+\section{Conclusion}\label{sec:conclusion}
+
+Davis and Yin use one state to coordinate two proximal steps and a gradient step. We saw why the step size matters when we adapted the Douglas--Rachford proof. Cocoercivity controls the extra gradient term, so for $0<\gamma<2/L$ every nonzero update moves the state closer to a fixed point.
+
+In quadratic color transport, DYS and matched Douglas--Rachford computed the same row and column sums on the GPU. Their median times differed by less than $3\%$. The value of keeping the gradient separate became clearer when we asked neighboring colors to move together. We could keep both projections and evaluate the added gradient in parallel across colors.
+
+Anderson acceleration fits the difference between the two proximal outputs. In Figure~\ref{fig:aa-convergence} the first extrapolation increased that residual, yet AA saved enough eigendecompositions to offset the cost of fitting the weights. Even with the larger spectral step, calibration ran about three times as fast with AA.
+
+Inside a Riemannian method the residual fell by $96\%$ in our replay, yet the tangent model barely improved. The certified rule guaranteed at least half the available decrease and captured $78\%$ in that case. In the full experiment the certified methods matched the success counts of ManPG-Ada and SOC. Section~\ref{sec:convergence} explains why the outputs eventually agree. The outer method needs a direction worth taking now.
+
+\clearpage
+\section*{How AI was used in this project}
+\addcontentsline{toc}{section}{How AI was used in this project}
+\begingroup
+\setlength{\parskip}{0.83em plus 0.1em minus 0.05em}
+
+I first read Davis and Yin's paper on my own. I then asked OpenAI Codex to read the full paper and help me understand the convergence proof using only the material covered in MA~574. We worked through the proof step by step, identifying which results from the course notes justified each argument.
+
+I chose the questions to explore and the kinds of experiments to run. Codex and I designed the experiments together, deciding which methods to compare and how to measure their performance. Codex derived bounds and helped develop convergence arguments for the methods we tested.
+
+Codex wrote the experimental code and prepared the notebooks. I ran every program and notebook manually and worked with Codex to debug them. Codex also ran tests, repeated some experiments, and prepared the figures and tables. After each round, I reviewed the results with Codex to decide what the evidence supported, what to change, and what to test next.
+
+I planned the overall structure of the report and told Codex what I wanted each section to explain. Following my instructions, Codex drafted the report one section at a time, including the proofs and the discussion of the numerical results.
+
+I asked two AI agents to review each section independently. One checked the mathematics and the fairness of the comparisons. The other assessed whether a classmate could follow the argument and whether the results supported the conclusions. I then read the section and both reviews myself, decided which suggestions to adopt, and told Codex what to revise and how. Each section went through about five rounds of revision.
+
+I repeated this review process for the report as a whole. I take responsibility for the final text, the mathematics, and the interpretation of the results.
+\endgroup
+
+\end{document}

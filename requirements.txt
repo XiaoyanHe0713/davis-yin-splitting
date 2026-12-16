@@ -1,0 +1,8 @@
+# CPU tests, figures, saved-result audits and the optional reference QP
+numpy
+scipy
+pandas
+matplotlib
+Pillow
+cvxpy
+clarabel

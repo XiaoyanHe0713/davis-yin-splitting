@@ -1,0 +1,7 @@
+subset,A,B,both,A_only,B_only,neither,B_faster,median_time_A_over_B,median_s_A,median_s_B,inner_rounds_A_over_B,outer_attempts_A_over_B,hx_calls_A_over_B
+all,Certified-AA48,Certified-AA512,3,0,0,5,1,0.99635826824421,4.6660134079999995,4.823401713,2.8128481247679167,0.68,2.7893499816378995
+all,Certified-AA48,ManPG-Ada,0,3,0,5,0,,,,,,
+all,Certified-AA48,SOC,3,0,0,5,3,7.082036940239467,4.6660134079999995,0.6732607865,,0.04,
+all,Certified-AA512,ManPG-Ada,0,3,0,5,0,,,,,,
+all,Certified-AA512,SOC,3,0,0,5,3,7.32161394568256,4.823401713,0.6732607865,,0.058823529411764705,
+all,ManPG-Ada,SOC,0,0,3,5,0,,,,,,

@@ -1,0 +1,1 @@
+Riemannian GPU checks passed: shifted nonsmooth map, full tangent projection, CPU certificate comparison, analytic model gap, descent and feasibility.

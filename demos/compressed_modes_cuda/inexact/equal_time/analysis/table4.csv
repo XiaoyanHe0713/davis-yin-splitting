@@ -1,0 +1,7 @@
+method,n_64,n_128,n_256,n_512,n_2048,starts,old,solved,gains,losses,mixed,beyond_2000,solved_beyond_2000,solved_after_old_cap,retained,attempts_max,late_hits
+Residual,0,4,3,0,0,25,7,7,0,0,0,17,0,0,0,9150,0
+Residual-AA,2,5,5,4,0,25,15,16,1,0,0,9,1,1,0,10750,0
+Certified,5,5,5,4,2,25,21,21,0,0,0,0,0,0,2,643,0
+Certified-AA,5,5,5,5,2,25,22,22,0,0,0,0,0,0,2,575,0
+ManPG-Ada,5,5,5,4,2,25,12,21,9,0,0,13,9,9,0,20186,0
+SOC,5,5,5,5,2,25,18,22,4,0,0,7,4,4,0,20408,0

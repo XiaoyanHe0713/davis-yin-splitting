@@ -1,0 +1,83 @@
+{
+  "hardware": "Tesla T4, 7.5, 580.82.07, 15360 MiB",
+  "toolkit": "nvcc: NVIDIA (R) Cuda compiler driver\nCopyright (c) 2005-2025 NVIDIA Corporation\nBuilt on Wed_Aug_20_01:58:59_PM_PDT_2025\nCuda compilation tools, release 13.0, V13.0.88\nBuild cuda_13.0.r13.0/compiler.36424714_0\n",
+  "platform": "Linux-6.6.159+-x86_64-with-glibc2.39",
+  "compile_flags": [
+    "-O3",
+    "-std=c++17",
+    "-I.",
+    "-arch=sm_75"
+  ],
+  "sizes": [
+    2048
+  ],
+  "seeds": [
+    11,
+    22,
+    33,
+    44,
+    55,
+    66,
+    77,
+    88
+  ],
+  "repeats": 2,
+  "methods": [
+    "Certified-AA48",
+    "Certified-AA512",
+    "ManPG-Ada",
+    "SOC"
+  ],
+  "maximum_outer_updates": 2000,
+  "maximum_seconds": 15,
+  "precision": "FP64",
+  "inner_limit": 2048,
+  "theta": 1,
+  "sigma": 1,
+  "old_seeds": [
+    11,
+    22,
+    33
+  ],
+  "new_seeds": [
+    44,
+    55,
+    66,
+    77,
+    88
+  ],
+  "pilot_seeds": [
+    11,
+    22,
+    33
+  ],
+  "main_only_seeds": [
+    44,
+    55
+  ],
+  "extra_seeds": [
+    66,
+    77,
+    88
+  ],
+  "anderson_windows": [
+    48,
+    512
+  ],
+  "source_and_input_sha256": {
+    "core.cuh": "931f1d0d3427283db4c83918a9e48a6da7f3ec7be87ee1905e46b885638b5b0e",
+    "manpg.cuh": "cab645ae9f15dd4815ab8097a313659a3daed5ebefc203a1a78ffdfd4dda7f1c",
+    "split.cuh": "1efeb379e4219d157a98f7d37dcdae2b06e7cf7213cc6a19f05e13aeb7099f92",
+    "bench.cu": "15f5dd912f0420c84b0b7f17c4d2b81880fb7febcbff90c2b01ac131bb56a362",
+    "verify_results.py": "97e3c49345e31381248e9316fd7003911440e7e952e4de6775779ce281141fdd",
+    "certified.cuh": "d89bb752a3a38c5caa39fc928bd54d3f470b90a364bb32443715fe2905325391",
+    "bench_inexact.cu": "a21c3e78d1342ee7b32871d4b4e07c05a890d7a67a72a81ad043e360c40890b2",
+    "selftest_inexact.cu": "6b4fd2445a9652cbd3d1d4adec0124d024fdd32b5c8d6854d6ed14ca8ca5f2a4",
+    "verify_inexact.py": "ef8edf0c0015d5dcd24ccae81b8a8f0d2d480e43874e4409954592aa58ad5cc6",
+    "run_inexact.py": "2d6b91dc9fc3ee726f24d973a47a15c9b164feada1156f824ee8562824ed6108",
+    "riem.cuh": "3166bd7bcbe023d5cb3bc62fb2e81c791268e1b0c850aec7dc641440b88aa395",
+    "fixed_starts/2048_11.bin": "b7c829eda6a04a746083dbe62247b4c46ea9b30d5086664de1cea2f841ff5c33",
+    "fixed_starts/2048_22.bin": "e8f4b74ff3895d2607d13f1c539bdd4931845ae09bf04d871d2f5de29fad3ef3",
+    "fixed_starts/2048_33.bin": "2dba84b278ab075485bc5b11528e73409ad3b48da19fe2ee0a600d8834bc3089"
+  }
+}

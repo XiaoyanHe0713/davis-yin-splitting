@@ -1,0 +1,4 @@
+The three frozen starting frames match the archived GPU starts byte for byte.
+64/64 endpoints verified; 0 numerical-error rows retained.
+Status counts: {'iteration_cap': 26, 'pass': 18, 'time_cap': 20}
+Largest absolute discrepancies (objective, stationarity, feasibility): 1.776e-15, 2.124e-13, 3.668e-16

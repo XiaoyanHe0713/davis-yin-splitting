@@ -1,0 +1,22 @@
+# Local environments and build products
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ipynb_checkpoints/
+.env
+.env.*
+.DS_Store
+Thumbs.db
+*.obj
+*.o
+*.exe
+*.dll
+/report/report.pdf
+/report/report.log
+/report/report.aux
+/report/report.out
+/report/report.synctex.gz
+/report/report.fls
+/report/report.fdb_latexmk

@@ -1,0 +1,8 @@
+Archive SHA-256 33a2a5d1ff5bc036c673c4560a083e9dbeb68f6e8e9270044358e5173e1ff140
+All 25 archived input frames and 300 method/seed/repetition keys matched the original starts, order and targets. Every checkpoint through 2,000 and beyond was checked for cadence and timing.
+All 25 starts match the original Table 4 frames byte for byte.
+300/300 endpoints verified; 0 numerical-error rows retained.
+Passing frames retained after an unsuccessful inner cap: 8
+Late accurate endpoints excluded: 0
+Status counts: {'pass': 218, 'stalled': 20, 'time_cap': 62}
+Largest absolute discrepancies (objective, stationarity, feasibility): 1.776e-15, 1.550e-08, 2.144e-16

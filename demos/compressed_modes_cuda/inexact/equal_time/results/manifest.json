@@ -1,0 +1,89 @@
+{
+  "hardware": "Tesla T4, 7.5, 580.82.07, 15360 MiB",
+  "toolkit": "nvcc: NVIDIA (R) Cuda compiler driver\nCopyright (c) 2005-2025 NVIDIA Corporation\nBuilt on Wed_Aug_20_01:58:59_PM_PDT_2025\nCuda compilation tools, release 13.0, V13.0.88\nBuild cuda_13.0.r13.0/compiler.36424714_0\n",
+  "platform": "Linux-6.6.159+-x86_64-with-glibc2.39",
+  "compile_flags": [
+    "-O3",
+    "-std=c++17",
+    "-I.",
+    "-arch=sm_75"
+  ],
+  "sizes": [
+    64,
+    128,
+    256,
+    512,
+    2048
+  ],
+  "seeds": [
+    11,
+    22,
+    33,
+    44,
+    55
+  ],
+  "repeats": 2,
+  "methods": [
+    "Residual",
+    "Residual-AA",
+    "ManPG-Ada",
+    "SOC",
+    "Certified",
+    "Certified-AA"
+  ],
+  "maximum_outer_updates": null,
+  "checkpoint_stride": 25,
+  "success_rule": "status == pass and seconds <= 15 in both repetitions",
+  "maximum_seconds": 15,
+  "precision": "FP64",
+  "inner_limit": 2048,
+  "theta": 1,
+  "sigma": 1,
+  "old_seeds": [
+    11,
+    22,
+    33
+  ],
+  "new_seeds": [
+    44,
+    55
+  ],
+  "source_and_input_sha256": {
+    "core.cuh": "931f1d0d3427283db4c83918a9e48a6da7f3ec7be87ee1905e46b885638b5b0e",
+    "manpg.cuh": "cab645ae9f15dd4815ab8097a313659a3daed5ebefc203a1a78ffdfd4dda7f1c",
+    "split.cuh": "1efeb379e4219d157a98f7d37dcdae2b06e7cf7213cc6a19f05e13aeb7099f92",
+    "bench.cu": "15f5dd912f0420c84b0b7f17c4d2b81880fb7febcbff90c2b01ac131bb56a362",
+    "verify_results.py": "97e3c49345e31381248e9316fd7003911440e7e952e4de6775779ce281141fdd",
+    "certified.cuh": "d89bb752a3a38c5caa39fc928bd54d3f470b90a364bb32443715fe2905325391",
+    "bench_inexact.cu": "79c87f68dc2431b0968b05d0b68a290792b4adb62e884aaee601bce4e0df0ba6",
+    "selftest_inexact.cu": "6b4fd2445a9652cbd3d1d4adec0124d024fdd32b5c8d6854d6ed14ca8ca5f2a4",
+    "verify_inexact.py": "89ebd3bcf1d512a6a15d21dd23952a134376307418625f0bad8f27924d47393a",
+    "run_inexact.py": "29e704315cfe43b3e7ba90b163d2bb06db1201df66471a93bd2d3714d46e9650",
+    "riem.cuh": "0e29ddc27b40e6e28556b70d08f0d93a4d1eed4e030701dfb3784a3ae55d9175",
+    "fixed_starts/64_11.bin": "f4ad796463c63746aface4a456f14e6558cfda4e96d80e0148b6aee4f7040adf",
+    "fixed_starts/64_22.bin": "cd417909b09b56584ce9d1207f7b94acecddca415c3b9203b4190aedfa15d5b4",
+    "fixed_starts/64_33.bin": "ff3543e1217dcdd3a2d1dd25f5a6e9ebdb7e9f8c5c8204dcb0bedfeb11c2be8f",
+    "fixed_starts/128_11.bin": "66d9c5118835f51a2be556df0ecdb6660899410c3cc8cbe0e40c8cdad3a8af96",
+    "fixed_starts/128_22.bin": "2515be251cf39f09245d9d9ad043bbd5f89a2d3360522e58bfa082a272e10975",
+    "fixed_starts/128_33.bin": "de05f8219e919b1ad11f9843cba05f54f24c242ba39dc2d3baba57ee0a349f88",
+    "fixed_starts/256_11.bin": "66811c8872993276f9f28a9e64e7838c0410174268a0d5dd579964431403ac2b",
+    "fixed_starts/256_22.bin": "566b61fc252050a213686fd6140787b4ab3ad07f1b0f4bf3ab84b8341e61bbf8",
+    "fixed_starts/256_33.bin": "df748162a455467a4f67fc1f5567f38dfdd84d6e666e4365e7de404f8264e702",
+    "fixed_starts/512_11.bin": "177972fdf2f0cfffd055d38c5845da621aae49f2496edab4de2e82b8905945f3",
+    "fixed_starts/512_22.bin": "27c36e75e078f252386309a5175b64207beba5e688b0fb7745ee6d21fb06f938",
+    "fixed_starts/512_33.bin": "f09d434fc18074abfa2099c6d584555b212211c84a9683d86e0e243cbe8ababc",
+    "fixed_starts/2048_11.bin": "b7c829eda6a04a746083dbe62247b4c46ea9b30d5086664de1cea2f841ff5c33",
+    "fixed_starts/2048_22.bin": "e8f4b74ff3895d2607d13f1c539bdd4931845ae09bf04d871d2f5de29fad3ef3",
+    "fixed_starts/2048_33.bin": "2dba84b278ab075485bc5b11528e73409ad3b48da19fe2ee0a600d8834bc3089",
+    "fixed_starts/64_44.bin": "817b94017070fb5a49fccf4b418fe6a0a36cd5ae1b8a948574191eb85d591d60",
+    "fixed_starts/64_55.bin": "c17365115d813a8aed40f6747322213a430d3571038ee03ec866c485d056f7e1",
+    "fixed_starts/128_44.bin": "a97fd65ac1fcd9dec3c008ea1eb0e8544b52f890a1943582a8f94b067a2b1ec1",
+    "fixed_starts/128_55.bin": "9077d811fba232396547c70ac055401b310b64a265bea7b576ca6144401b3d64",
+    "fixed_starts/256_44.bin": "91524424d9f602b8b16408149fcad8e6f3a1c049e8ded0f4147b513884a73bca",
+    "fixed_starts/256_55.bin": "e27ff08f6c5978c771345ddf5d1195b9854440f197dae690dcdb727b201f6b41",
+    "fixed_starts/512_44.bin": "655dcf35473c2a523bc279aace11182c4ad6d0afaea91e5d59c29f82a3375e23",
+    "fixed_starts/512_55.bin": "603d6650e6e81d92ebf6b87c1c06bdb7e81855f37d06a17a91435e7b640d8e56",
+    "fixed_starts/2048_44.bin": "0efab370f335122553d5efe4b573285e19de15e8ee011dcdf6055dd7bf3d3148",
+    "fixed_starts/2048_55.bin": "8ab2eb7a6eb14f9b9fb635b270224a400b8c3771fc7d94e795056ffe13670aa4"
+  }
+}

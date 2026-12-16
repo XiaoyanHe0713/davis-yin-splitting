@@ -1,0 +1,6 @@
+All 25 starts match the original Table 4 frames byte for byte.
+300/300 endpoints verified; 0 numerical-error rows retained.
+Passing frames retained after an unsuccessful inner cap: 8
+Late accurate endpoints excluded: 0
+Status counts: {'pass': 218, 'stalled': 20, 'time_cap': 62}
+Largest absolute discrepancies (objective, stationarity, feasibility): 1.776e-15, 1.550e-08, 1.068e-15

@@ -1,0 +1,7 @@
+# Keep each recorded file byte-for-byte identical across platforms.
+* -text
+*.pdf binary
+*.bin binary
+*.png binary
+*.zip binary
+*.npz binary

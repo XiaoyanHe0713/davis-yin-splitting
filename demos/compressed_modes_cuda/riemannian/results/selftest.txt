@@ -1,0 +1,1 @@
+Riemannian GPU checks passed: shifted nonsmooth map, full tangent projection, two-mode analytic direction, energy decrease and feasibility for both solvers.

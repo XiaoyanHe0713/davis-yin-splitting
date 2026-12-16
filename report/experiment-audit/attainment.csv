@@ -1,0 +1,7 @@
+method,by_1s,by_1.5s,by_2s,by_5s,by_10s,by_15s,passes,passes_without_inner_cap,fresh_passes,fresh_without_inner_cap
+Certified,11,12,14,16,21,21,21,19,9,8
+Certified-AA,9,14,16,20,22,22,22,20,9,8
+ManPG-Ada,10,12,12,12,12,12,12,12,5,5
+Residual,2,4,4,5,7,7,7,7,2,2
+Residual-AA,4,6,10,12,15,15,15,15,7,7
+SOC,16,18,18,18,18,18,18,18,8,8

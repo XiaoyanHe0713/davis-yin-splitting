@@ -1,0 +1,19 @@
+Table 4 | 15 s per trial | no outer attempt limit
+Original GPU: Tesla T4, 7.5, 580.82.07, 15360 MiB
+Analyzed GPU: Tesla T4, 7.5, 580.82.07, 15360 MiB
+Verified 300 trial keys, all 25 starting frame hashes and unchanged accuracy targets.
+Both repetitions must pass all three tests in <=15.0 s. Late hits count as misses.
+A start beyond 2,000 uses more than 2,000 attempts in at least one repetition.
+
+Method           64 128 256 512 2048   Old  Now  Gain Loss  Mixed  Solved beyond 2000
+Residual          0   4   3   0   0      7    7     0    0      0                   0
+Residual-AA       2   5   5   4   0     15   16     1    0      0                   1
+Certified         5   5   5   4   2     21   21     0    0      0                   0
+Certified-AA      5   5   5   5   2     22   22     0    0      0                   0
+ManPG-Ada         5   5   5   4   2     12   21     9    0      0                   9
+SOC               5   5   5   5   2     18   22     4    0      0                   4
+
+Trial exits: {'stalled': 20, 'pass': 218, 'time_cap': 62}
+Late target hits: 0
+Certified successes involving a retained frame: 4
+Shorter deadlines summarize observed exit times in the recorded runs.
